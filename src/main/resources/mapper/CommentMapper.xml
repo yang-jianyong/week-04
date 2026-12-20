@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.taskapi.mapper.CommentMapper">
+
+    <!--
+        评论关联查询：评论 → 任务 → 项目 三张表 JOIN。
+        要点：
+          1. 列名显式列出，不用 SELECT *：以后加字段不会把无关列带回来
+          2. 列别名用驼峰，直接对上 CommentView 的属性名
+          3. 动态条件用 <if>：传了就拼，没传整段不出现（和 Wrapper 的 condition 开关一个意思）
+          4. 末尾不写 LIMIT：分页由 MyBatis-Plus 分页插件按 Page 参数自动追加，
+             自己写 LIMIT 会和插件冲突（第二次拼成 LIMIT x,y LIMIT x,y）
+    -->
+    <select id="selectCommentViews" resultType="com.example.taskapi.dto.CommentView">
+        SELECT c.id          AS id,
+               c.task_id     AS taskId,
+               t.title       AS taskTitle,
+               t.status      AS taskStatus,
+               t.project_id  AS projectId,
+               p.name        AS projectName,
+               c.content     AS content,
+               c.author      AS author,
+               c.created_at  AS createdAt
+        FROM task_comment c
+                 JOIN task t ON t.id = c.task_id
+                 JOIN project p ON p.id = t.project_id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (c.content LIKE CONCAT('%', #{keyword}, '%')
+                     OR t.title LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="taskId != null">
+                AND c.task_id = #{taskId}
+            </if>
+            <if test="projectId != null">
+                AND t.project_id = #{projectId}
+            </if>
+        </where>
+        ORDER BY c.id DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,42 @@
+spring:
+  # 和主配置保持一致：请求体里出现 DTO 没有的字段（如 PUT 传 status）直接 400
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+  # 测试专用数据源：指向 task_api_test，避免清掉开发库的数据
+  datasource:
+    # 同样带 createDatabaseIfNotExist：测试库不存在时由驱动建，再由 Flyway 建表
+    # 环境变量 TEST_DB_URL 可覆盖（与开发库的 DB_URL 分开，避免误连）
+    url: ${TEST_DB_URL:jdbc:mysql://localhost:3306/task_api_test?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # 测试库跟开发库用同一套迁移脚本建表，保证两边结构永远一致
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    encoding: UTF-8
+    baseline-on-migrate: true
+    baseline-version: 0
+
+mybatis-plus:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    # 测试时把 SQL 关掉，报告才看得清
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+app:
+  version: test
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: false

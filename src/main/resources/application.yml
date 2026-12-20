@@ -1,0 +1,70 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: task-api
+
+  # 第 4 周：接口契约收紧——请求体里出现 DTO 没有的字段（例如想用 PUT 改 status）直接 400，
+  # 不再静默忽略。否则 PUT {"status":"DOING"} 会返回 200 却什么都没改，最难排查。
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+  # ===== 第 3 周的全部秘密就在这几行：把内存 Map 换成 MySQL =====
+  datasource:
+    # createDatabaseIfNotExist=true：库不存在时由驱动自己建（MySQL 8 支持）。
+    # 这样连 init.sql 都不用手工跑 —— 建库交给驱动，建表交给 Flyway，全在启动过程里完成。
+    # 整条连接串可由环境变量 DB_URL 覆盖（代码审查采纳项：连接信息不应写死在代码/配置里），
+    # 冒号后面是本地教学环境的默认值，开箱即用
+    url: ${DB_URL:jdbc:mysql://localhost:3306/task_api?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
+    username: ${DB_USER:root}
+    # 本机教学库的默认密码。团队/生产环境请用环境变量 DB_PASSWORD 覆盖，不要把真实密码写进仓库
+    password: ${DB_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  # ===== 建表也交给应用：启动时自动执行 db/migration 下的迁移脚本 =====
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 迁移脚本的编码，中文注释不乱码
+    encoding: UTF-8
+    # 库里已有旧表、又没有 flyway_schema_history 时，先打个基线再迁移。
+    # 干净库用不到；有历史数据的库靠它避免启动直接失败
+    baseline-on-migrate: true
+    baseline-version: 0
+    # 开发期把执行过程打出来，能看到 "Migrating schema `task_api` to version 1"
+    loggers: auto
+
+mybatis-plus:
+  # 第 4 周新增：手写 SQL（评论三表 JOIN）放在 classpath:/mapper/**.xml。
+  # 默认值就是 classpath*:/mapper/**/*.xml，这里显式写出来方便对照。
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    # 下划线列名 -> 驼峰属性名（project_id -> projectId）。默认就是 true，写出来方便对照
+    map-underscore-to-camel-case: true
+    # 开发期把真实 SQL 打到控制台，学习期非常有用；上线换成 NoLoggingImpl 或只留 WARN
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      # 主键策略：数据库自增，对应表上的 AUTO_INCREMENT
+      id-type: auto
+
+app:
+  version: 0.4.0-week04
+
+# OpenAPI / Swagger UI
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+logging:
+  level:
+    com.example.taskapi: INFO
