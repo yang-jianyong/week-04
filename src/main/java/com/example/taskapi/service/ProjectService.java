@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.taskapi.common.BusinessException;
 import com.example.taskapi.common.ErrorCode;
+import com.example.taskapi.common.LikeKeyword;
 import com.example.taskapi.common.TaskStatus;
 import com.example.taskapi.dto.PageResult;
 import com.example.taskapi.dto.ProjectCreateRequest;
@@ -61,8 +62,10 @@ public class ProjectService {
 
     public PageResult<ProjectResponse> page(long current, long size, String keyword) {
         Page<Project> page = new Page<>(current, size);
+        // 关键字先 trim 判空，再转义 LIKE 通配符（%，_，\），否则 % 会匹配全部
+        String kw = keyword == null || keyword.isBlank() ? null : LikeKeyword.escape(keyword.trim());
         LambdaQueryWrapper<Project> wrapper = new LambdaQueryWrapper<Project>()
-                .like(keyword != null && !keyword.isBlank(), Project::getName, keyword)
+                .like(kw != null, Project::getName, kw)
                 .orderByDesc(Project::getId);
 
         Page<Project> result = projectMapper.selectPage(page, wrapper);

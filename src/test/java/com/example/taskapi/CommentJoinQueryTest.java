@@ -187,6 +187,24 @@ class CommentJoinQueryTest {
     }
 
     @Test
+    @DisplayName("JOIN 关键字：% 和 _ 是字面量，不会匹配全部（LIKE 转义）")
+    void join_keywordWildcardsAreLiteral() throws Exception {
+        // 没转义时 keyword=% 会命中全部 3 条；转义后它是普通字符，评论内容和任务标题里都没有
+        mvc.perform(get("/api/comments").param("keyword", "%").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        mvc.perform(get("/api/comments").param("keyword", "_").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        // 正常关键字仍然能匹配，防止转义影响正常查询
+        mvc.perform(get("/api/comments").param("keyword", "联调").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test
     @DisplayName("关联查询未漏数据：3 条评论都能在 JOIN 结果里找到对应任务")
     void join_noCommentLost() throws Exception {
         String body = mvc.perform(get("/api/comments").param("size", "100"))

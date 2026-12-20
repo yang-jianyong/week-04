@@ -101,6 +101,23 @@ class ProjectApiTest {
     }
 
     @Test
+    @DisplayName("分页查询：keyword 里的 % 是字面量，不会把全部项目搜出来（LIKE 转义）")
+    void page_keywordWildcardIsLiteral() throws Exception {
+        for (String name : new String[]{"项目A", "项目B", "项目C"}) {
+            projectMapper.insert(newProject(name));
+        }
+        mvc.perform(get("/api/projects").param("keyword", "%").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        projectMapper.insert(newProject("进度 100%"));
+        mvc.perform(get("/api/projects").param("keyword", "100%").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].name").value("进度 100%"));
+    }
+
+    @Test
     @DisplayName("项目详情：id 不存在 → 404，code=40403")
     void detail_notFound_returns404() throws Exception {
         mvc.perform(get("/api/projects/999999"))

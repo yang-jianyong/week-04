@@ -96,6 +96,28 @@ class TaskPageSearchTest {
     }
 
     @Test
+    @DisplayName("搜索：keyword 里的 % 和 _ 是字面量，不是通配符（LIKE 转义）")
+    void search_keywordWildcardsAreLiteral() throws Exception {
+        // 一条标题里真的带百分号的任务：% 转义后只应匹配它自己，而不是匹配全部 11 条
+        insertTask("进度 100%", "TODO");
+
+        mvc.perform(get("/api/tasks").param("keyword", "%").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].title").value("进度 100%"));
+
+        // 下划线同理：没有标题含下划线，转义后应搜不到
+        mvc.perform(get("/api/tasks").param("keyword", "_").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(0));
+
+        // 百分号作为普通字符参与匹配
+        mvc.perform(get("/api/tasks").param("keyword", "100%").param("size", "100"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1));
+    }
+
+    @Test
     @DisplayName("分页：第1页4条、第2页2条，total 恒为 6 —— 换页换数据、总数不变")
     void page_twoPagesHaveNoOverlapAndNoMissing() throws Exception {
         // 第 1 页

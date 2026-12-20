@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.taskapi.common.BusinessException;
 import com.example.taskapi.common.ErrorCode;
+import com.example.taskapi.common.LikeKeyword;
 import com.example.taskapi.common.TaskStatus;
 import com.example.taskapi.dto.PageResult;
 import com.example.taskapi.dto.TaskCreateRequest;
@@ -40,6 +41,9 @@ import java.util.List;
 public class TaskService {
 
     private static final String DEFAULT_STATUS = TaskStatus.TODO.name();
+
+    /** 流转说明的最大长度，与 task_status_log.note VARCHAR(200) 对齐（代码审查采纳项：提取魔法数字） */
+    static final int MAX_NOTE_LENGTH = 200;
 
     private final TaskMapper taskMapper;
     private final ProjectMapper projectMapper;
@@ -95,10 +99,12 @@ public class TaskService {
                                                String status, Long projectId, String keyword) {
         Page<Task> page = new Page<>(current, size);
 
+        // 关键字先 trim 判空，再转义 LIKE 通配符（%，_，\），否则 % 会匹配全部
+        String kw = keyword == null || keyword.isBlank() ? null : LikeKeyword.escape(keyword.trim());
         LambdaQueryWrapper<Task> wrapper = new LambdaQueryWrapper<Task>()
                 .eq(status != null && !status.isBlank(), Task::getStatus, status)
                 .eq(projectId != null, Task::getProjectId, projectId)
-                .like(keyword != null && !keyword.isBlank(), Task::getTitle, keyword)
+                .like(kw != null, Task::getTitle, kw)
                 .orderByDesc(Task::getId);
 
         Page<Task> result = taskMapper.selectPage(page, wrapper);
@@ -182,8 +188,8 @@ public class TaskService {
 
         // 第 2 步的规则校验：故意放在写库之后，让"中途失败"真实发生（事务演示点）
         String note = request.note();
-        if (note != null && note.length() > 200) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "流转说明最长 200 个字符");
+        if (note != null && note.length() > MAX_NOTE_LENGTH) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "流转说明最长 " + MAX_NOTE_LENGTH + " 个字符");
         }
 
         TaskStatusLog log = new TaskStatusLog();

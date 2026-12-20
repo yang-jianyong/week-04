@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.taskapi.common.BusinessException;
 import com.example.taskapi.common.ErrorCode;
+import com.example.taskapi.common.LikeKeyword;
 import com.example.taskapi.dto.CommentCreateRequest;
 import com.example.taskapi.dto.CommentResponse;
 import com.example.taskapi.dto.CommentView;
@@ -57,7 +58,7 @@ public class CommentService {
         Page<Comment> page = new Page<>(current, size);
         // 先算好 trim 后的关键字再进 Wrapper：直接写 keyword.trim() 会在 keyword 为 null 时
         // 还没轮到 condition 判断就先 NPE（方法参数是急切求值的）
-        String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        String kw = keyword == null || keyword.isBlank() ? null : LikeKeyword.escape(keyword.trim());
         LambdaQueryWrapper<Comment> wrapper = new LambdaQueryWrapper<Comment>()
                 .eq(Comment::getTaskId, taskId)
                 .like(kw != null, Comment::getContent, kw)
@@ -82,7 +83,8 @@ public class CommentService {
         if (projectId != null) {
             requireProject(projectId);
         }
-        String kw = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        // 同样先 trim 判空，再转义 LIKE 通配符；XML 里是 CONCAT('%', #{keyword}, '%')
+        String kw = keyword == null || keyword.isBlank() ? null : LikeKeyword.escape(keyword.trim());
 
         Page<CommentView> page = new Page<>(current, size);
         Page<CommentView> result = commentMapper.selectCommentViews(page, kw, taskId, projectId);
